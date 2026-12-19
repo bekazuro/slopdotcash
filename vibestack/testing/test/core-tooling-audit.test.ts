@@ -144,6 +144,41 @@ describe("redact.ts secret leak and DAG fixes", () => {
     expect(findSecrets({ session_id: value }).length).toBeGreaterThan(0);
     expect(redactPayload({ session_count: 3 })).toEqual({ session_count: 3 });
   });
+
+  it("redacts Navvo, Synclet, TATER and AfriHex API keys in free-form text and payloads", () => {
+    const hex32 = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6";
+    const hex48 = `${hex32}e7f8091a2b3c4d5e`;
+    const hex64 = `${hex32}6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a`;
+    const tokens = [
+      `nvvo_${hex48}`,
+      `synclet_sk_${hex64}`,
+      `tater_${hex32}`,
+      `afx_live_${hex64}`,
+      `afx_test_${hex64}`,
+    ];
+    for (const token of tokens) {
+      expect(redactStringSecrets(`leak ${token} end`)).toBe("leak [REDACTED] end");
+      expect(findSecrets(`leak ${token} end`)).toHaveLength(1);
+      expect(redactPayload({ note: token })).toEqual({ note: "[REDACTED]" });
+    }
+    const benign = [
+      `nvvo_${hex48.slice(1)}`,
+      `nvvo_${hex48}a`,
+      `nvv_${hex48}`,
+      `synclet_sk_${hex64.slice(1)}`,
+      `synclet_sk_${hex64}a`,
+      `synclet_s_${hex64}`,
+      `tater_${hex32.slice(1)}`,
+      `tater_${hex32}a`,
+      `tatr_${hex32}`,
+      `afx_live_${hex64.slice(1)}`,
+      `afx_live_${hex64}a`,
+      `afx_liv_${hex64}`,
+    ];
+    for (const value of benign) {
+      expect(redactStringSecrets(`ok ${value} end`)).toBe(`ok ${value} end`);
+    }
+  });
 });
 
 describe("eslint.ts security, bypass, and false-positive fixes", () => {
